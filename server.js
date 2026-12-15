@@ -10,6 +10,7 @@ import { pipeline } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { promisify } from "node:util";
+import { once } from "node:events";
 import sharp from "sharp";
 import { Document, Packer, Paragraph } from "docx";
 
@@ -28,8 +29,6 @@ const execFile = promisify((file, args, opts, cb) => {
   child.on("error", cb);
   child.on("close", code => code === 0 ? cb(null, { stdout, stderr }) : cb(new Error(`${file} exited ${code}: ${stderr}`)));
 });
-const LIBREOFFICE =
-  process.platform === "win32" ? "soffice" : "libreoffice";
 await Promise.all([fsp.mkdir(TEMP, { recursive: true }), fsp.mkdir(OUTPUT, { recursive: true })]);
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
@@ -43,6 +42,7 @@ let active = 0;
 const concurrency = Math.max(1, Number(process.env.MAX_CONCURRENT_CONVERSIONS || 1));
 const sessions = new Map();
 const safeName = n => path.basename(String(n || "upload").replace(/[^\w.\- ()]/g, "_")).slice(0, 180);
+const LIBREOFFICE = process.platform === "win32" ? "soffice" : "libreoffice";
 const run = (cmd, args) => execFile(cmd, args, { windowsHide: true });
 
 app.get("/api/config", (_req, res) => res.json({ chunkSize: CHUNK_SIZE, maxFileSize: null, note: "No application-level file-size cap; available disk space and infrastructure limits still apply." }));
@@ -86,7 +86,11 @@ app.post("/api/uploads/:id/complete", async (req, res) => {
   const assembled = path.join(s.dir, s.filename);
   const out = createWriteStream(assembled);
   try {
-    for (let i = 0; i < s.totalChunks; i++) await pipeline(fs.createReadStream(path.join(s.dir, `${i}.part`)), out, { end: false });
+    for (let i = 0; i < s.totalChunks; i++) {
+      for await (const part of fs.createReadStream(path.join(s.dir, `${i}.part`))) {
+        if (!out.write(part)) await once(out, "drain");
+      }
+    }
     out.end();
     await new Promise((resolve, reject) => { out.once("finish", resolve); out.once("error", reject); });
     const jobId = randomUUID();
@@ -104,7 +108,7 @@ app.post("/api/jobs", (req, res) => {
   const { uploadId, target } = req.body || {};
   const s = sessions.get(uploadId);
   if (!s || s.status !== "complete") return res.status(404).json({ error: "Completed upload not found" });
-  if (!["pdf", "docx", "jpg"].includes(target)) return res.status(400).json({ error: "Unsupported output format" });
+  if (!["pdf", "docx", "jpg", "pptx"].includes(target)) return res.status(400).json({ error: "Unsupported output format" });
   const job = [...jobs.values()].find(j => j.uploadId === uploadId);
   if (!job) return res.status(404).json({ error: "Job not found" });
   if (job.status !== "queued") return res.status(409).json({ error: "Job already started" });
@@ -182,6 +186,15 @@ async function convert(j) {
       await fsp.rm(textPath, { force: true });
       if (pptxPath !== j.input) await fsp.rm(pptxPath, { force: true });
     } else throw new Error("Изображение нельзя напрямую преобразовать в редактируемый DOCX без OCR. Сначала используйте PDF.");
+  } else if (j.target === "pptx") {
+    result = `${base}.pptx`;
+    let inputForSlides = j.input;
+    if (ext === ".ppt") {
+      await run(LIBREOFFICE, ["--headless", "--convert-to", "pptx", "--outdir", OUTPUT, j.input]);
+      inputForSlides = path.join(OUTPUT, `${path.parse(j.originalName).name}.pptx`);
+    }
+    await run("python", [path.join(process.cwd(), "scripts", "to_pptx.py"), inputForSlides, result]);
+    if (inputForSlides !== j.input) await fsp.rm(inputForSlides, { force: true });
   } else {
     result = `${base}.jpg`;
     if (isImage) await sharp(j.input).rotate().jpeg({ quality: 90 }).toFile(result);
