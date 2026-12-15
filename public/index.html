@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Convertly — конвертер файлов</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="shell">
+  <header><a class="brand" href="#"><span class="logo">C</span> convertly</a><span class="pill"><i></i> Локальная обработка</span></header>
+  <section class="hero"><p class="eyebrow">FILE CONVERTER / 01</p><h1>Любой файл.<br><em>Нужный формат.</em></h1><p class="sub">Загружайте большими частями, продолжайте после обрыва и получайте готовый результат.</p></section>
+  <nav class="steps"><div class="step active"><b>01</b><span>Загрузка файла</span></div><div class="step"><b>02</b><span>Формат</span></div><div class="step"><b>03</b><span>Результат</span></div></nav>
+  <section class="panel">
+    <div id="drop" class="drop">
+      <div class="upload-icon">↑</div><h2>Перетащите файл сюда</h2><p>или выберите его на устройстве</p>
+      <label class="choose">Выбрать файл<input id="file" type="file" hidden></label>
+      <small>Без искусственного лимита приложения · ограничение — доступное хранилище сервера</small>
+    </div>
+    <div id="fileInfo" class="file-info hidden">
+      <div class="file-symbol">FILE</div><div class="file-meta"><strong id="filename"></strong><span id="filedetails"></span></div><button id="remove" class="icon-btn" title="Убрать файл">×</button>
+    </div>
+    <div id="uploadBox" class="progress-box hidden">
+      <div class="progress-head"><span id="uploadStatus">Подготовка загрузки</span><b id="uploadPercent">0%</b></div>
+      <div class="track"><span id="uploadBar"></span></div>
+      <div class="progress-foot"><span id="uploadDetail">Ожидание</span><span id="uploadEta"></span></div>
+      <div class="actions"><button id="pause" class="secondary">Пауза</button><button id="resume" class="secondary hidden">Продолжить</button></div>
+    </div>
+    <div id="formatBox" class="format-box hidden">
+      <div class="section-title"><span>02 / ВЫХОДНОЙ ФОРМАТ</span><small>Выберите результат</small></div>
+      <div class="formats">
+        <button class="format selected" data-format="pdf"><b>PDF</b><span>Для просмотра и печати</span></button>
+        <button class="format" data-format="docx"><b>DOCX</b><span>Редактируемый документ</span></button>
+        <button class="format" data-format="jpg"><b>JPG</b><span>Изображение / первая страница</span></button>
+      </div>
+      <p id="compat" class="compat">Документы, текст и изображения → PDF.</p>
+      <button id="convert" class="primary" disabled>Конвертировать файл <span>↗</span></button>
+    </div>
+    <div id="jobBox" class="job-box hidden">
+      <div class="job-icon" id="jobIcon">◌</div><div class="job-text"><strong id="jobTitle">Файл в очереди</strong><span id="jobStage">Ожидание обработки</span></div><b id="jobPercent">0%</b>
+      <div class="track wide"><span id="jobBar"></span></div>
+      <p id="warning" class="warning hidden"></p>
+      <a id="download" class="primary download hidden" href="#">Скачать результат <span>↓</span></a>
+    </div>
+  </section>
+  <footer><span>CONVERTLY © 2026</span><span>Файлы автоматически удаляются через 12 часов</span></footer>
+</main>
+<script src="/app.js"></script>
+</body></html>
