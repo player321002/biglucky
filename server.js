@@ -171,7 +171,7 @@ async function convert(j) {
       const doc = new Document({ sections: [{ children: text.split(/\r?\n/).map(line => new Paragraph(line)) }] });
       await fsp.writeFile(result, await Packer.toBuffer(doc));
     } else if (isPdf) {
-      await run("python", ["-m", "pdf2docx", "convert", j.input, result]);
+      await run("python", [path.join(process.cwd(), "scripts", "pdf_to_docx.py"), j.input, result]);
     } else if (isPresentation) {
       let pptxPath = j.input;
       if (ext === ".ppt") {
@@ -181,7 +181,7 @@ async function convert(j) {
       const textPath = `${base}-slides.txt`;
       await run("python", [path.join(process.cwd(), "scripts", "pptx_to_text.py"), pptxPath, textPath]);
       const slideText = await fsp.readFile(textPath, "utf8");
-      const doc = new Document({ sections: [{ children: slideText.split(/\\r?\\n/).map(line => new Paragraph(line)) }] });
+      const doc = new Document({ sections: [{ children: slideText.split(/\r?\n/).map(line => new Paragraph(line)) }] });
       await fsp.writeFile(result, await Packer.toBuffer(doc));
       await fsp.rm(textPath, { force: true });
       if (pptxPath !== j.input) await fsp.rm(pptxPath, { force: true });
@@ -229,4 +229,6 @@ async function cleanup() {
 setInterval(() => cleanup().catch(console.error), 60 * 60_000).unref();
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
-app.listen(PORT, () => console.log(`File converter API listening on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`File converter API listening on http://localhost:${PORT}`));git add .
+git commit -m "Use Python script for pdf2docx conversion"
+git push
